@@ -1,14 +1,14 @@
 #!/usr/bin/python3
+import re
 import sys
 import subprocess
 
-tags = subprocess.run("git for-each-ref --sort=-creatordate --format '%(objectname) %(refname:strip=2)' refs/tags", shell=True, capture_output=True, text=True)
-tags = tags.stdout.split('\n')
-tags = (tag.split(' ', 1) for tag in tags)
-tags = [tag for tag in tags if len(tag) == 2]
+tags = subprocess.run(
+    ["git", "for-each-ref", "--sort=-v:refname", "--format=%(refname:strip=2)", "refs/tags"],
+    capture_output=True, text=True).stdout.split()
 
 if '--norc' in sys.argv:
-    tags = [tag for tag in tags if 'rc' not in tag[1]]
+    tags = [t for t in tags if not re.search(r'[-.]?rc\.?\d', t)]
 
 if tags:
-    print(tags[0][0])
+    print(tags[0])

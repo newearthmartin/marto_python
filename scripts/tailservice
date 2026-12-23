@@ -1,0 +1,11 @@
+#!/bin/bash
+
+for arg in "$@"; do
+    if [[ "$arg" == "--user" ]]; then
+        USER_FLAG="--user"
+    else
+        SERVICE="$arg"
+    fi
+done
+
+journalctl $USER_FLAG -fu $SERVICE | logalize

@@ -1,7 +1,6 @@
 #!/bin/bash
 git fetch --all --tags --quiet
-LATEST_COMMIT_TAG=`git_latest_tag --norc`
-LATEST_TAG=`git describe --tags $LATEST_COMMIT_TAG`
+LATEST_TAG=`git_latest_tag --norc`
 echo Checking out latest tag: $LATEST_TAG
 git checkout --quiet $LATEST_TAG
 git submodule update --recursive
