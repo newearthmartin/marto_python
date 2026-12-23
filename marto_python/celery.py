@@ -151,13 +151,19 @@ def throttle_task(sig, seconds=60, leading=False):
         logger.debug(f'throttle - already scheduled - {log_key}')
         return False
 
-    remaining = redis.ttl(redis_key)
-    if remaining < 1:  # the window ended between the two calls: this one opens the next
+    remaining_ms = redis.pttl(redis_key)
+    if remaining_ms == -2:  # key is gone - the window ended between the two calls
         return throttle_task(sig, seconds, leading)
-    if redis.set(redis_key + '.trailing', 1, nx=True, ex=remaining):
-        logger.info(f'throttle - running in {remaining} secs, at the end of the window - {log_key}')
-        signature(sig).apply_async(countdown=remaining)
-        redis.expire(redis_key, remaining + seconds)  # the run is one of the window's: the next comes `seconds` after it
+    if remaining_ms == -1:  # key without an expiry - this should not happen
+        logger.error(f'throttle - key without an expiry, giving it {seconds} secs - {log_key}')
+        redis.expire(redis_key, seconds)
+        remaining_ms = seconds * 1000
+    remaining_ms = max(remaining_ms, 1)  # the .trailing key's `px` must be at least 1
+    if redis.set(redis_key + '.trailing', 1, nx=True, px=remaining_ms):
+        logger.info(f'throttle - running in {remaining_ms / 1000:.1f} secs, at the end of the window - {log_key}')
+        signature(sig).apply_async(countdown=remaining_ms / 1000)
+        # the run is one of the window's: the next comes `seconds` after it
+        redis.pexpire(redis_key, remaining_ms + seconds * 1000)
     else:
         logger.debug(f'throttle - already scheduled - {log_key}')
     return False
